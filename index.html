@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>壁纸库 · 手机壁纸下载</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --text: #1d2129;
+    --text-2: #8a919f;
+    --border: rgba(0, 0, 0, .07);
+    --header-bg: rgba(245, 246, 248, .82);
+    --skeleton: #e9ebef;
+    --shimmer: rgba(255, 255, 255, .7);
+    --shadow: 0 2px 14px rgba(20, 24, 36, .07);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1014;
+      --surface: #191c22;
+      --text: #e8eaee;
+      --text-2: #8a919f;
+      --border: rgba(255, 255, 255, .08);
+      --header-bg: rgba(14, 16, 20, .82);
+      --skeleton: #1f232b;
+      --shimmer: rgba(255, 255, 255, .06);
+      --shadow: 0 2px 14px rgba(0, 0, 0, .45);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body.locked { overflow: hidden; }
+
+  button { font-family: inherit; }
+
+  /* ---------- 顶栏 ---------- */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--header-bg);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 16px 24px 12px;
+  }
+
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #6d8bff, #b06cff);
+    color: #fff;
+    flex: none;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+
+  .brand p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 24px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    flex: none;
+    padding: 7px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 14px;
+    cursor: pointer;
+    transition: color .2s, background .2s, transform .2s;
+  }
+
+  .tab:hover { color: var(--text); }
+
+  .tab.active {
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  /* ---------- 壁纸网格 ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 14px;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 20px 24px 0;
+  }
+
+  .card {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--skeleton);
+    aspect-ratio: 35 / 54;
+    box-shadow: var(--shadow);
+    cursor: zoom-in;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--shimmer) 50%, transparent 80%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  .card.ready::before { display: none; }
+
+  .card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity .5s ease, transform .6s ease;
+  }
+
+  .card img.loaded { opacity: 1; }
+
+  .card:hover img.loaded { transform: scale(1.05); }
+
+  .card-mask {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: 12px;
+    background: linear-gradient(to top, rgba(0, 0, 0, .6), transparent 45%);
+    opacity: 0;
+    transition: opacity .25s;
+  }
+
+  /* 键盘聚焦才显示，鼠标点完不残留（focus-within 会让蒙层一直亮着） */
+  .card:hover .card-mask { opacity: 1; }
+  .card:has(.card-dl:focus-visible) .card-mask { opacity: 1; }
+
+  .card-dl {
+    width: 100%;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .94);
+    color: #1d2129;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .card-dl:active { transform: scale(.97); }
+
+  /* ---------- 加载状态 ---------- */
+
+  /* 给触底标记 1px 高度：零高度元素不会被 IntersectionObserver 判定为进入视野 */
+  #sentinel { height: 1px; }
+  .status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 36px 0 48px;
+    color: var(--text-2);
+    font-size: 14px;
+  }
+
+  .spinner {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--border);
+    border-top-color: var(--text-2);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+
+  .retry {
+    padding: 9px 20px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+
+  .retry:hover { color: var(--text); border-color: var(--text-2); }
+
+  /* ---------- 分页 ---------- */
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 22px 0 34px;
+  }
+
+  .page-btn {
+    padding: 9px 20px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: opacity .2s, border-color .2s;
+  }
+
+  .page-btn:hover:not(:disabled) { border-color: var(--text-2); }
+
+  .page-btn:disabled {
+    opacity: .45;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  .page-info {
+    min-width: 92px;
+    text-align: center;
+    color: var(--text-2);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  footer {
+    padding: 8px 24px 36px;
+    text-align: center;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+
+  /* ---------- 大图预览 ---------- */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lb-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 10, 14, .92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .lb-figure {
+    position: relative;
+    margin: 0;
+    height: min(calc(100vh - 130px), calc((100vw - 32px) * 16 / 9));
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .06);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, .6);
+    animation: pop .25s ease-out;
+  }
+
+  .lb-figure img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .lightbox.loading .lb-figure img { opacity: 0; }
+
+  .lightbox.loading .lb-figure::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border: 3px solid rgba(255, 255, 255, .25);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+
+  .lb-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 8px 8px 20px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .4);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .lb-meta {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  .lb-download {
+    padding: 9px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .lb-close {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .2s;
+  }
+
+  .lb-close:hover { background: rgba(255, 255, 255, .26); }
+
+  /* ---------- 回到顶部 / 提示 ---------- */
+  .to-top {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity .25s, transform .25s;
+  }
+
+  .to-top.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    z-index: 60;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 12px);
+    transition: opacity .25s, transform .25s;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(.94); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- 手机端（H5） ---------- */
+  @media (max-width: 600px) {
+    body {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: default;
+    }
+
+    .brand { padding: 12px 14px 10px; gap: 10px; }
+    .logo { width: 34px; height: 34px; border-radius: 10px; }
+    .logo svg { width: 18px; height: 18px; }
+    .brand h1 { font-size: 16px; }
+    .brand p { font-size: 11px; }
+
+    .tabs {
+      padding: 0 14px 10px;
+      gap: 7px;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+    }
+
+    .tab { padding: 8px 13px; font-size: 13px; }
+
+    /* 一行两张 */
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      padding: 12px 10px 0;
+    }
+
+    .card { border-radius: 10px; }
+    .card:hover img.loaded { transform: none; }
+
+    .status { padding: 24px 16px 32px; font-size: 13px; }
+
+    .pager { padding: 18px 0 26px; gap: 8px; }
+    .page-btn { padding: 10px 15px; font-size: 13px; min-height: 42px; }
+    .page-info { min-width: 0; font-size: 13px; }
+
+    footer { padding: 6px 16px calc(28px + env(safe-area-inset-bottom)); font-size: 11px; }
+
+    .to-top {
+      right: 14px;
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      width: 42px;
+      height: 42px;
+    }
+
+    .toast { bottom: calc(80px + env(safe-area-inset-bottom)); font-size: 13px; }
+
+    .lb-meta { display: none; }
+    .lb-bar { bottom: calc(16px + env(safe-area-inset-bottom)); padding: 6px 8px; }
+    .lb-download { padding: 11px 20px; font-size: 14px; }
+    .lb-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  }
+
+  /* 触屏没有 hover：把下载按钮常驻到卡片右下角，避免手机上点不到 */
+  @media (hover: none) {
+    .card-mask {
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 7px;
+      background: none;
+      opacity: 1;
+      pointer-events: none;
+    }
+
+    .card-dl {
+      width: auto;
+      padding: 9px 13px;
+      border-radius: 999px;
+      background: rgba(14, 17, 24, .55);
+      color: #fff;
+      font-size: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .card-dl:active { transform: scale(.94); }
+    .card:hover img.loaded { transform: none; }
+  }
+
+  /* 手机上 100vh 会被地址栏吃掉一截，能用 dvh 就用 */
+  @supports (height: 100dvh) {
+    .lb-figure { height: min(calc(100dvh - 130px), calc((100vw - 32px) * 16 / 9)); }
+  }
+
+  @media (max-width: 360px) {
+    .grid { gap: 7px; padding: 10px 8px 0; }
+    .tab { padding: 7px 11px; font-size: 12px; }
+    .page-btn { padding: 9px 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="7" y="2.5" width="10" height="19" rx="2.5"></rect>
+        <path d="M10.5 18.5h3"></path>
+      </svg>
+    </span>
+    <div>
+      <h1>壁纸库</h1>
+      <p>精选手机竖屏壁纸 · 点击下载</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="壁纸分类"></nav>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="status" id="status">
+    <div class="spinner" id="spinner" hidden></div>
+    <button class="retry" id="retry" hidden>加载失败，点击重试</button>
+    <span id="statusText"></span>
+  </div>
+
+  <div class="pager" id="pager" hidden>
+    <button class="page-btn" id="prevPage" type="button">&lsaquo; 上一页</button>
+    <span class="page-info" id="pageInfo">第 1 页</span>
+    <button class="page-btn" id="nextPage" type="button">下一页 &rsaquo;</button>
+  </div>
+
+  <div id="sentinel" aria-hidden="true"></div>
+</main>
+
+<footer>
+  图片来源于互联网，仅供个人学习与欣赏使用
+  <br>
+  若 Windows 提示“Internet 安全设置阻止打开”，右键文件 → 属性 → 勾选“解除锁定”即可
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-backdrop" id="lbBackdrop"></div>
+  <figure class="lb-figure"><img id="lbImg" alt="壁纸预览"></figure>
+  <div class="lb-bar">
+    <span class="lb-meta" id="lbMeta"></span>
+    <button class="lb-download" id="lbDownload" type="button">下载壁纸</button>
+  </div>
+  <button class="lb-close" id="lbClose" type="button" aria-label="关闭">&times;</button>
+</div>
+
+<button class="to-top" id="toTop" type="button" aria-label="回到顶部">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 19V5M5 12l7-7 7 7"></path>
+  </svg>
+</button>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 接口支持 https（证书正常、CORS 也放行），所以按页面协议自动选择，避免部署后被混合内容拦截
+  var API = (location.protocol === 'https:' ? 'https://' : 'http://') + 'service.picasso.adesk.com/v1';
+
+  // 图片域名 img5.adesk.com 只有 http，并且 https 证书无效，页面一旦部署到 https 就会图片全空。
+  // 这里在 https 下自动套一层图片代理（wsrv.nl：开源免费、无需注册、带 CORS 头）。
+  // 换自己的代理只改这一行，格式：'https://img.你的域名.com/?url='
+  var IMG_PROXY = 'https://wsrv.nl/?url=';
+
+  function imgSrc(url) {
+    if (!url) return url;
+    if (!IMG_PROXY || location.protocol !== 'https:') return url;   // 本地 file:// / http 部署直连，省一层延迟
+    return IMG_PROXY + encodeURIComponent(url);
+  }
+
+  var PAGE_SIZE = 30;
+  var MAX_EMPTY_RETRIES = 3;
+  var LOAD_AHEAD = 300;   // 距底部 300px 时加载下一页
+  var STORE_KEY = 'wallpaper.category';
+
+  // 接口不可用时使用的内置分类
+  var FALLBACK_CATEGORIES = [
+    { id: '4e4d610cdf714d2966000000', name: '美女' },
+    { id: '4e4d610cdf714d2966000003', name: '动漫' },
+    { id: '4e4d610cdf714d2966000002', name: '风景' },
+    { id: '4e4d610cdf714d2966000007', name: '游戏' },
+    { id: '5109e04e48d5b9364ae9ac45', name: '文字' },
+    { id: '4fb479f75ba1c65561000027', name: '视觉' },
+    { id: '4ef0a35c0569795756000000', name: '情感' },
+    { id: '4fb47a195ba1c60ca5000222', name: '设计' },
+    { id: '5109e05248d5b9368bb559dc', name: '明星' },
+    { id: '4fb47a465ba1c65561000028', name: '物语' },
+    { id: '4e4d610cdf714d2966000006', name: '男人' },
+    { id: '4e4d610cdf714d2966000005', name: '机械' },
+    { id: '4fb47a305ba1c60ca5000223', name: '城市' },
+    { id: '4e4d610cdf714d2966000001', name: '动物' }
+  ];
+
+  var state = {
+    categories: [],
+    categoryId: '',
+    skip: 0,
+    loading: false,
+    done: false,
+    items: {}    // id -> 壁纸数据
+  };
+
+  var els = {
+    tabs: document.getElementById('tabs'),
+    grid: document.getElementById('grid'),
+    status: document.getElementById('status'),
+    spinner: document.getElementById('spinner'),
+    retry: document.getElementById('retry'),
+    statusText: document.getElementById('statusText'),
+    sentinel: document.getElementById('sentinel'),
+    lightbox: document.getElementById('lightbox'),
+    lbBackdrop: document.getElementById('lbBackdrop'),
+    lbImg: document.getElementById('lbImg'),
+    lbMeta: document.getElementById('lbMeta'),
+    lbDownload: document.getElementById('lbDownload'),
+    lbClose: document.getElementById('lbClose'),
+    toTop: document.getElementById('toTop'),
+    toast: document.getElementById('toast'),
+    pager: document.getElementById('pager'),
+    prevPage: document.getElementById('prevPage'),
+    nextPage: document.getElementById('nextPage'),
+    pageInfo: document.getElementById('pageInfo'),
+    header: document.querySelector('.top')
+  };
+
+  var currentCategoryName = '';
+  var lightboxItem = null;
+  var toastTimer = null;
+
+  // 分页：内容仍然是连续追加的，页码对应每一批 30 张
+  var pageAnchors = [];   // 每一页第一张卡片，用于定位和判断当前页
+  var currentPage = 1;
+  var pagerScrollPending = false;
+
+  // 点击翻页后的滚动过程中，暂时不让滚动监听改写当前页码
+  var pagerNavActive = false;
+  var pagerNavTimer = null;
+
+  function beginPagerNav() {
+    pagerNavActive = true;
+    clearTimeout(pagerNavTimer);
+    pagerNavTimer = setTimeout(function () {
+      pagerNavActive = false;
+      syncPageFromScroll();
+    }, 900);
+  }
+
+  function endPagerNav() {
+    if (!pagerNavActive) return;
+    clearTimeout(pagerNavTimer);
+    pagerNavActive = false;
+    syncPageFromScroll();
+  }
+
+  function syncPageFromScroll() {
+    if (els.pager.hidden) return;
+    var p = pageFromScroll();
+    if (p !== currentPage) {
+      currentPage = p;
+      updatePager();
+    }
+  }
+
+  /* ---------- 工具 ---------- */
+
+  function fetchJSON(url) {
+    // 这个接口的 CDN 会把 Access-Control-Allow-Origin 跟着响应一起缓存（响应头里有 X-Cached: HIT）：
+    // 谁先请求，之后所有人拿到的 CORS 头就是谁家的，换一个站点访问就会被跨域拦掉。
+    // 加一个随机参数强制 MISS，服务端才会把 ACAO 回显成当前站点。
+    var bust = (url.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+    return new Promise(function (resolve, reject) {
+      fetch(url + bust).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(resolve, reject);
+    });
+  }
+
+  function categoryName(id) {
+    for (var i = 0; i < state.categories.length; i++) {
+      if (state.categories[i].id === id) return state.categories[i].name;
+    }
+    return '壁纸';
+  }
+
+  function toast(message) {
+    els.toast.textContent = message;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, 1800);
+  }
+
+  function setStatus(type, text) {
+    els.spinner.hidden = type !== 'loading';
+    els.retry.hidden = type !== 'error';
+    els.statusText.textContent = text || '';
+  }
+
+  function readStoredCategory() {
+    try { return localStorage.getItem(STORE_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function storeCategory(id) {
+    try { localStorage.setItem(STORE_KEY, id); } catch (e) { /* 忽略 */ }
+  }
+
+  /* ---------- 分类 ---------- */
+
+  function renderTabs() {
+    els.tabs.textContent = '';
+    state.categories.forEach(function (cat) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab' + (cat.id === state.categoryId ? ' active' : '');
+      btn.dataset.id = cat.id;
+      btn.textContent = cat.name;
+      els.tabs.appendChild(btn);
+    });
+  }
+
+  function loadCategories() {
+    return fetchJSON(API + '/vertical/category').then(function (data) {
+      var list = (data && data.res && data.res.category) || [];
+      state.categories = list
+        .filter(function (c) { return c.id && c.name; })
+        .map(function (c) { return { id: c.id, name: c.name }; });
+      if (!state.categories.length) state.categories = FALLBACK_CATEGORIES.slice();
+    }).catch(function () {
+      state.categories = FALLBACK_CATEGORIES.slice();
+    });
+  }
+
+  function switchCategory(id) {
+    if (id === state.categoryId && state.skip > 0) return;
+    state.categoryId = id;
+    state.skip = 0;
+    state.done = false;
+    state.items = {};
+    currentCategoryName = categoryName(id);
+    els.grid.textContent = '';
+    pageAnchors = [];
+    currentPage = 1;
+    updatePager();
+    renderTabs();
+    storeCategory(id);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    loadMore();
+  }
+
+  /* ---------- 壁纸列表 ---------- */
+
+  function createCard(item) {
+    var fig = document.createElement('figure');
+    fig.className = 'card';
+    fig.dataset.id = item.id;
+
+    var img = document.createElement('img');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = currentCategoryName + '手机壁纸';
+    img.src = imgSrc(item.thumb || item.img);
+    fig.appendChild(img);
+
+    var mask = document.createElement('div');
+    mask.className = 'card-mask';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card-dl';
+    btn.textContent = '下载';
+    btn.setAttribute('aria-label', '下载这张壁纸');
+    mask.appendChild(btn);
+    fig.appendChild(mask);
+    return fig;
+  }
+
+  // 距离页面底部还剩多少像素就开始加载下一页（屏幕越大越要按实际距离算，不能按固定元素判断）
+  function distToBottom() {
+    var doc = document.documentElement;
+    return doc.scrollHeight - (window.scrollY + window.innerHeight);
+  }
+
+  function fillScreen() {
+    if (state.done || state.loading) return;
+    if (distToBottom() <= LOAD_AHEAD) loadMore();
+  }
+
+  function loadMore() {
+    if (state.loading || state.done || !state.categoryId) return Promise.resolve(false);
+    state.loading = true;
+    setStatus('loading', '加载中…');
+    updatePager();
+
+    // 接口偶尔会返回空列表，这种情况下原地重试几次，而不是直接当成没有数据
+    var attempt = 0;
+
+    function requestPage() {
+      attempt++;
+      var url = API + '/vertical/category/' + state.categoryId + '/vertical?limit=' + PAGE_SIZE + '&skip=' + state.skip;
+
+      return fetchJSON(url).then(function (data) {
+        var list = (data && data.res && data.res.vertical) || [];
+        if (!list.length && attempt < MAX_EMPTY_RETRIES) return requestPage();
+        return list;
+      });
+    }
+
+    return requestPage().then(function (list) {
+      var fresh = [];
+
+      list.forEach(function (item) {
+        if (!item.id || !item.img || state.items[item.id]) return;
+        state.items[item.id] = item;
+        fresh.push(item);
+      });
+
+      state.skip += list.length;
+
+      if (fresh.length) {
+        var frag = document.createDocumentFragment();
+        fresh.forEach(function (item) { frag.appendChild(createCard(item)); });
+        pageAnchors.push(frag.firstChild);
+        els.grid.appendChild(frag);
+      } else {
+        // 这一页全是重复图时，沿用上一页的位置做锚点
+        pageAnchors.push(els.grid.lastElementChild || null);
+      }
+
+      if (list.length < PAGE_SIZE) {
+        state.done = true;
+        setStatus('idle', els.grid.children.length ? '已经到底啦' : '这个分类暂时还没有壁纸');
+      } else {
+        setStatus('idle', '');
+      }
+      return true;
+    }).catch(function () {
+      setStatus('error', '网络好像不太顺畅');
+      return false;
+    }).then(function (loaded) {
+      state.loading = false;
+      updatePager();
+      if (loaded && pendingPage) {
+        var tp = pendingPage;
+        pendingPage = 0;
+        goToPage(tp);
+      } else if (!loaded) {
+        pendingPage = 0;
+      }
+      if (loaded && !state.done) requestAnimationFrame(fillScreen);
+      return loaded;
+    });
+  }
+
+  /* ---------- 分页 ---------- */
+
+  function headerOffset() {
+    return els.header.offsetHeight || 0;
+  }
+
+  function updatePager() {
+    var totalPages = pageAnchors.length;
+    var hasContent = els.grid.children.length > 0;
+    els.pager.hidden = !hasContent;
+    els.pageInfo.textContent = '第 ' + currentPage + ' / ' + totalPages + ' 页';
+    els.prevPage.disabled = currentPage <= 1;
+    els.nextPage.disabled = state.done;
+  }
+
+  function pageFromScroll() {
+    var line = window.scrollY + headerOffset() + 8;
+    var p = 1;
+    for (var i = 0; i < pageAnchors.length; i++) {
+      var a = pageAnchors[i];
+      if (a && a.getBoundingClientRect().top + window.scrollY <= line) p = i + 1;
+    }
+    return p;
+  }
+
+  function scrollToPage(p) {
+    var a = pageAnchors[p - 1];
+    var y = a
+      ? a.getBoundingClientRect().top + window.scrollY - headerOffset() - 8
+      : 0;
+    y = Math.max(0, y);
+    // 距离太远时平滑滚动太慢，直接跳
+    var behavior = Math.abs(y - window.scrollY) > 2500 ? 'auto' : 'smooth';
+    window.scrollTo({ top: y, behavior: behavior });
+  }
+
+  // 翻页目标页还没加载完时，先记下来，等这批加载完再跳
+  var pendingPage = 0;
+
+  function goToPage(p) {
+    p = Math.max(1, Math.min(p, pageAnchors.length + 1));
+    if (p > pageAnchors.length && state.done) return;
+    if (p <= pageAnchors.length) {
+      beginPagerNav();
+      currentPage = p;
+      updatePager();
+      scrollToPage(p);
+    } else if (state.loading) {
+      pendingPage = p;
+    } else {
+      beginPagerNav();
+      loadMore().then(function (loaded) {
+        if (loaded) {
+          currentPage = pageAnchors.length;
+          updatePager();
+          scrollToPage(currentPage);
+        } else {
+          endPagerNav();
+        }
+      });
+    }
+  }
+
+  /* ---------- 下载 ---------- */
+
+  // 从文件头判断真实格式，避免出现“扩展名是 jpg、内容其实不是”而打不开
+  function sniffExt(bytes) {
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpg';
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'gif';
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) return 'webp';
+    return '';
+  }
+
+  // 用系统“另存为”对话框直接写文件：这种方式不会给文件打上“来自 Internet”的标记
+  // 返回 true 表示已经处理（保存成功或用户取消），false 表示不可用，需要回退普通下载
+  function saveWithPicker(blob, filename) {
+    if (!window.showSaveFilePicker || !window.isSecureContext) return Promise.resolve(false);
+    var picker;
+    try {
+      picker = window.showSaveFilePicker({ suggestedName: filename });
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+    return picker.then(function (handle) {
+      return handle.createWritable().then(function (writable) {
+        return writable.write(blob).then(function () {
+          return writable.close();
+        });
+      });
+    }).then(function () {
+      toast('已保存');
+      return true;
+    }).catch(function (err) {
+      // 用户点了取消
+      if (err && err.name === 'AbortError') return true;
+      return false;
+    });
+  }
+
+  function saveWithAnchor(blob, filename) {
+    var a = document.createElement('a');
+    var blobUrl = URL.createObjectURL(blob);
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 5000);
+    toast('已开始下载');
+  }
+
+  // iOS 上 a[download] 对 blob 不可靠（往往直接打开图片），改为新标签页打开让用户长按保存
+  var IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function download(item) {
+    // 下载接口处理过的 1080×1920 版本：原图有时是 HEIC / PNG，直接存下来在很多设备上打不开
+    var url = imgSrc(item.img || item.thumb);
+
+    if (IS_IOS) {
+      window.open(url, '_blank');
+      toast('已打开原图，长按图片可保存到相册');
+      return;
+    }
+
+    toast('正在获取图片…');
+
+    fetch(url)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        if (blob.size < 2048) throw new Error('文件异常');
+        return blob.slice(0, 12).arrayBuffer().then(function (buf) {
+          return { blob: blob, ext: sniffExt(new Uint8Array(buf)) };
+        });
+      })
+      .then(function (result) {
+        if (!result.ext) throw new Error('不是图片数据');
+        var filename = 'wallpaper-' + item.id + '.' + result.ext;
+        return saveWithPicker(result.blob, filename).then(function (handled) {
+          if (!handled) saveWithAnchor(result.blob, filename);
+        });
+      })
+      .catch(function () {
+        // 拿不到图片时退回到新标签页打开，由用户自行保存
+        window.open(url, '_blank');
+        toast('下载失败，已在新标签页打开图片');
+      });
+  }
+
+  /* ---------- 大图预览 ---------- */
+
+  function openLightbox(item) {
+    lightboxItem = item;
+    els.lbImg.classList.remove('loaded');
+    var tags = (item.tag || []).slice(0, 3).join(' · ');
+    els.lbMeta.textContent = tags ? currentCategoryName + ' · ' + tags : currentCategoryName;
+    els.lightbox.classList.add('loading');
+    els.lightbox.hidden = false;
+    document.body.classList.add('locked');
+    els.lbImg.src = imgSrc(item.img);
+    if (els.lbImg.complete) onLightboxLoaded();
+  }
+
+  function onLightboxLoaded() {
+    els.lbImg.classList.add('loaded');
+    els.lightbox.classList.remove('loading');
+  }
+
+  function closeLightbox() {
+    els.lightbox.hidden = true;
+    els.lightbox.classList.remove('loading');
+    els.lbImg.removeAttribute('src');
+    lightboxItem = null;
+    document.body.classList.remove('locked');
+  }
+
+  /* ---------- 事件 ---------- */
+
+  els.tabs.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tab');
+    if (!btn) return;
+    switchCategory(btn.dataset.id);
+    btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  });
+
+  els.grid.addEventListener('click', function (e) {
+    var card = e.target.closest('.card');
+    if (!card) return;
+    var item = state.items[card.dataset.id];
+    if (!item) return;
+    var dlBtn = e.target.closest('.card-dl');
+    if (dlBtn) {
+      dlBtn.blur();   // 鼠标点完立刻释放焦点，蒙层随鼠标离开自动收起
+      download(item);
+    } else {
+      openLightbox(item);
+    }
+  });
+
+  // 鼠标一离开卡片就清掉焦点，避免按钮停在“已聚焦”状态让蒙层不消失
+  els.grid.addEventListener('pointerleave', function (e) {
+    var card = e.target.closest ? e.target.closest('.card') : null;
+    if (!card) return;
+    var btn = card.querySelector('.card-dl');
+    if (btn && document.activeElement === btn) btn.blur();
+  }, true);
+
+  // load / error 事件不冒泡，用捕获方式统一监听
+  els.grid.addEventListener('load', function (e) {
+    var img = e.target;
+    if (img.tagName !== 'IMG') return;
+    img.classList.add('loaded');
+    img.parentNode.classList.add('ready');
+  }, true);
+
+  els.grid.addEventListener('error', function (e) {
+    var img = e.target;
+    if (img.tagName !== 'IMG') return;
+    img.parentNode.classList.add('ready');
+  }, true);
+
+  els.retry.addEventListener('click', loadMore);
+
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) loadMore();
+    });
+  }, { rootMargin: '0px 0px ' + LOAD_AHEAD + 'px 0px' });
+  observer.observe(els.sentinel);
+
+  // 双保险：除了监听标记元素，滚动时再按“距底部像素”判断一次，避免大屏上漏触发
+  var scrollCheckPending = false;
+  window.addEventListener('scroll', function () {
+    if (scrollCheckPending) return;
+    scrollCheckPending = true;
+    requestAnimationFrame(function () {
+      scrollCheckPending = false;
+      fillScreen();
+    });
+  }, { passive: true });
+
+  // 窗口变大后内容可能又不占满一屏了，补一次检查
+  window.addEventListener('resize', function () {
+    requestAnimationFrame(fillScreen);
+  }, { passive: true });
+
+  window.addEventListener('scroll', function () {
+    els.toTop.classList.toggle('show', window.scrollY > 600);
+    if (pagerNavActive || pagerScrollPending) return;
+    pagerScrollPending = true;
+    requestAnimationFrame(function () {
+      pagerScrollPending = false;
+      syncPageFromScroll();
+    });
+  }, { passive: true });
+
+  // 支持时用 scrollend 更早结束翻页导航状态
+  if ('onscrollend' in window) {
+    window.addEventListener('scrollend', endPagerNav);
+  }
+
+  els.prevPage.addEventListener('click', function () {
+    goToPage(currentPage - 1);
+  });
+
+  els.nextPage.addEventListener('click', function () {
+    goToPage(currentPage + 1);
+  });
+
+  els.toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  els.lbImg.addEventListener('load', onLightboxLoaded);
+  els.lbClose.addEventListener('click', closeLightbox);
+  els.lbBackdrop.addEventListener('click', closeLightbox);
+  els.lbDownload.addEventListener('click', function () {
+    if (lightboxItem) download(lightboxItem);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !els.lightbox.hidden) closeLightbox();
+  });
+
+  /* ---------- 启动 ---------- */
+
+  loadCategories().then(function () {
+    var stored = readStoredCategory();
+    var initial = state.categories.some(function (c) { return c.id === stored; })
+      ? stored
+      : state.categories[0].id;
+    switchCategory(initial);
+  });
+})();
+</script>
+</body>
+</html>
